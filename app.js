@@ -6,6 +6,7 @@ const imageField = document.querySelector("#image-field");
 const worksPanel = document.querySelector(".works-panel");
 const headerLogoImage = document.querySelector("#header-logo-image");
 const worksList = document.querySelector("#works-list");
+const worksPreview = document.querySelector("#works-preview");
 
 const THEME_STORAGE_KEY = "parti-theme";
 let projectContent = window.PARTI_PROJECTS || {};
@@ -410,6 +411,11 @@ function activateProject(projectId) {
   rows.forEach((row) => row.classList.toggle("is-active", row.dataset.project === projectId));
   rowEntries.forEach((entry, id) => entry.classList.toggle("is-open", id === projectId));
   cards.forEach((card) => card.classList.toggle("is-active", card.dataset.project === projectId));
+  const project = projectContent[projectId];
+  if (worksPreview && project) {
+    worksPreview.replaceChildren(createDropdown(project));
+    worksPreview.scrollTop = 0;
+  }
   scrollCardIntoView(findCardForProject(projectId));
 }
 

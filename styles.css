@@ -536,6 +536,10 @@ button {
   display: grid;
 }
 
+.works-preview {
+  display: none;
+}
+
 @media (min-width: 781px) {
   .portfolio-layout {
     --portfolio-pane-height: max(320px, calc(100vh - 150px));
@@ -550,7 +554,7 @@ button {
 
   .portfolio-layout .works-table {
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
     height: var(--portfolio-pane-height);
   }
 
@@ -565,6 +569,40 @@ button {
   .portfolio-layout .works-list:focus-visible {
     outline: 2px solid var(--fg);
     outline-offset: -2px;
+  }
+
+  .portfolio-layout .work-entry .work-dropdown {
+    display: none;
+  }
+
+  .portfolio-layout .works-preview {
+    display: block;
+    height: clamp(90px, 17vh, 138px);
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    border-top: 1px solid var(--line);
+    padding: 12px 18px;
+    background: var(--surface);
+  }
+
+  .portfolio-layout .works-preview .work-dropdown {
+    max-height: none;
+    opacity: 1;
+    padding: 0;
+    transform: none;
+    transition: none;
+  }
+
+  .portfolio-layout .image-card.reveal-item {
+    opacity: 1;
+  }
+
+  .portfolio-layout .image-card {
+    will-change: auto;
+  }
+
+  .portfolio-layout .image-fill-media {
+    animation: none;
   }
 }
 

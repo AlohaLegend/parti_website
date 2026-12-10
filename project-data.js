@@ -618,6 +618,38 @@ function createArchiveProject(config) {
   };
 }
 
+// Dates below are the public recap dates.
+const recentPortfolioProjects = [
+  { slug: "sprouse-house-funhouse", title: "Sprouse House Funhouse", navLabel: "sprouse house funhouse", date: "November 1, 2026", client: "Sprouse House Presents", scope: "Event production", copy: "PARTI brought the Sprouse House Halloween Funhouse to life as an immersive party environment for Barbara Palvin and Dylan Sprouse.", source: "letsparti.co/reel/DfOkr8mOG6e/", imageAlt: "Red-lit Halloween party set with striped arches and a dressed table" },
+  { slug: "dairy-boy-study-break-arizona", title: "Dairy Boy Study Break Arizona", navLabel: "dairy boy study break arizona", date: "October 30, 2026", client: "Dairy Boy", scope: "Phoenix, AZ | Event production", copy: "PARTI supported Dairy Boy Study Break’s Phoenix stop, a separate activation from the San Diego edition.", source: "letsparti.co/p/DfIfyXTEt6W/", imageAlt: "Dairy Boy product display with apples and branded merchandise" },
+  { slug: "phephe-nyc-popup", title: "PHE PHE New York Pop-Up", navLabel: "phe phe nyc pop-up", date: "October 23, 2026", client: "PHE PHE", scope: "New York City | Pop-up buildout", copy: "PARTI brought the PHE PHE New York pop-up to life, documenting the space from buildout through final reveal.", source: "letsparti.co/reel/De2So0dh5q7/", imageAlt: "Photo collage from the PHE PHE pop-up" },
+  { slug: "dairy-boy-nashville", title: "Dairy Boy Nashville", navLabel: "dairy boy nashville", date: "October 20, 2026", client: "Dairy Boy", scope: "Nashville | Brand activation", copy: "PARTI’s Nashville project for Dairy Boy, documented in the studio’s recap of the brand activation.", source: "letsparti.co/reel/DeulmmfhGdl/", imageAlt: "Pool table and billiard balls at the Dairy Boy Nashville activation" },
+  { slug: "invisalign-girlazo", title: "Invisalign at GIRLAZO", navLabel: "invisalign at girlazo", date: "September 18, 2026", client: "Invisalign", scope: "San Diego Wave FC | Brand activation", copy: "PARTI curated a soccer-themed environment for Invisalign at GIRLAZO, where the brand appeared as San Diego Wave FC’s official smile partner.", source: "letsparti.co/p/DdcTuZcElXE/", imageAlt: "Blue Invisalign activation with turf, soccer balls, and a goal" },
+  { slug: "dairy-boy-tennis-dinner", title: "Dairy Boy Tennis Dinner", navLabel: "dairy boy tennis dinner", date: "August 28, 2026", client: "Dairy Boy", scope: "Event production | In collaboration with Sophie’s Table", copy: "PARTI handled production for a tennis-themed Dairy Boy dinner with Sophie’s Table.", source: "sophies__table/p/DcmIv3fARan/", imageAlt: "Tennis-themed dinner table with green florals and place settings" },
+  { slug: "dairy-boy-db-sport-spectator", title: "Dairy Boy DB SPORT Spectator", navLabel: "dairy boy db sport spectator", date: "August 25, 2026", client: "Dairy Boy", scope: "New York City | Design, fabrication, and production", copy: "PARTI transformed Ideal Glass Studios into a retail and event space for Dairy Boy’s DB SPORT Spectator collection, with custom builds, locker-room details, branded signage, and tennis-inspired styling.", source: "letsparti.co/reel/DcfSrAiQdgZ/", imageAlt: "Yellow locker-room-inspired set at the DB SPORT Spectator pop-up" },
+  { slug: "rejuall-the-grove", title: "RejuAll at The Grove", navLabel: "rejuall at the grove", date: "August 22, 2026", client: "RejuAll", scope: "Los Angeles | Design and production", copy: "Innovative PR brought PARTI in to design and produce a two-day RejuAll activation at The Grove. Source photography by Jen J Photo.", source: "letsparti.co/p/DcW3vbUEjYP/", imageAlt: "RejuAll activation cart at The Grove" },
+  { slug: "strawberry-milk-mob-soho-diner", title: "Strawberry Milk Mob SoHo Diner", navLabel: "strawberry milk mob diner", date: "June 16, 2026", client: "Strawberry Milk Mob", scope: "New York City | Design, fabrication, production, and run of show", copy: "PARTI built a pink diner for Strawberry Milk Mob at the Shopify space in SoHo and managed production through the live event.", source: "letsparti.co/p/DZqMW9rgYqT/", imageAlt: "Pink Strawberry Milk Mob diner with counter seating in SoHo" },
+  { slug: "jackass-best-and-last-premiere", title: "Jackass: Best and Last Premiere", navLabel: "jackass best and last", date: "September 19, 2026", client: "Paramount Pictures / Jackass", scope: "Production design and fabrication", copy: "PARTI supported production design and fabrication for the Jackass: Best and Last premiere experience. The event included a block party on Paramount’s New York backlot.", source: "letsparti.co/reel/DdejJPOOMMg/", imageAlt: "Skate ramp at the Jackass premiere block party on the Paramount backlot" },
+  { slug: "lilit-americana-popup", title: "Elcie Pop-Up at The Americana", navLabel: "elcie americana pop-up", date: "June 8, 2026", client: "Elcie Cosmetics", scope: "Glendale, CA | Design", copy: "PARTI designed the Elcie Cosmetics pop-up at The Americana at Brand. TAGA’s Event Planning handled the build and Axiom Print supplied the outdoor vinyls.", source: "lilitcaradanian/p/DZVdE-6HXEk/", imageAlt: "Elcie pop-up storefront at The Americana at Brand" },
+];
+
+for (const project of recentPortfolioProjects) {
+  window.PARTI_PROJECTS[project.slug] = {
+    ...createArchiveProject({
+      ...project,
+      yearLabel: "2026",
+      meta: `Client: ${project.client} | ${project.scope}`,
+      image: `assets/${project.slug}-01.jpg`,
+      liveUrl: `https://www.instagram.com/${project.source}`,
+      showInCollage: true
+    }),
+    date: project.date,
+    secondary: "",
+    detailBody: "",
+    detailSupport: ""
+  };
+}
+
 function buildInstagramAssetGallery(slug, count, title) {
   return Array.from({ length: count }, (_, index) => ({
     src: `assets/${slug}-${String(index + 1).padStart(2, "0")}.jpg`,
