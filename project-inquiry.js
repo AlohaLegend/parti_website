@@ -82,14 +82,9 @@
     });
   }
 
-  function updateProgress() {
-    steps.forEach((step, index) => step.classList.toggle("is-active", index === currentStep));
-    progressItems.forEach((item, index) => {
-      item.classList.toggle("is-active", index === currentStep);
-      item.classList.toggle("is-complete", index < currentStep);
-    });
+  function updateProgress(moveFocus = true) {
     if (currentStep === steps.length - 1) renderReview();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.PARTI_FORM.showStep(steps, progressItems, currentStep, moveFocus);
   }
 
   function fieldError(field, message) {
@@ -101,10 +96,10 @@
   function validateStep(index) {
     let valid = true;
     const step = steps[index];
-    step.querySelectorAll("input[required], select[required], textarea[required]").forEach((field) => {
+    step.querySelectorAll("input[required], select[required], textarea[required], input[type='url']").forEach((field) => {
       if (field.type === "checkbox") return;
       let message = "";
-      if (!field.value.trim()) message = "This field is required.";
+      if (field.required && !field.value.trim()) message = "This field is required.";
       else if (field.type === "email" && !field.validity.valid) message = "Enter a valid email address.";
       else if (field.type === "url" && !field.validity.valid) message = "Enter a complete URL, including https://";
       fieldError(field, message);
@@ -119,7 +114,7 @@
       valid = valid && hasService;
     }
 
-    if (!valid) step.querySelector('[aria-invalid="true"]')?.focus();
+    if (!valid) window.PARTI_FORM.focusError(step);
     return valid;
   }
 
@@ -183,7 +178,7 @@
 
   async function submitInquiry(event) {
     event.preventDefault();
-    if (submitting || !validateStep(currentStep)) return;
+    if (currentStep !== steps.length - 1 || submitting || !validateStep(currentStep)) return;
 
     const consent = form.elements.namedItem("consent");
     const consentError = form.querySelector("[data-consent-error]");
@@ -213,7 +208,7 @@
     const scored = scoreInquiry(data);
     const referenceCode = createReferenceCode();
     const payload = { ...data, reference_code: referenceCode, fit_score: scored.score, recommended_path: scored.recommended, attribution: attribution() };
-    const { error } = await client.from("inquiries").insert(payload);
+    const { error } = await window.PARTI_FORM.insert(client, "inquiries", payload);
 
     if (error) {
       submitting = false;
@@ -241,5 +236,5 @@
   }));
 
   restoreDraft();
-  updateProgress();
+  updateProgress(false);
 })();

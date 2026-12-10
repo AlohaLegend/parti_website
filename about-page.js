@@ -11,6 +11,7 @@ function toggleAboutMenu(forceOpen) {
 
   aboutSiteMenu?.classList.toggle("is-open", shouldOpen);
   aboutMenuButton?.setAttribute("aria-expanded", String(shouldOpen));
+  aboutMenuButton?.setAttribute("aria-label", shouldOpen ? "Close menu" : "Open menu");
   document.body.classList.toggle("menu-open", shouldOpen);
 }
 
@@ -52,8 +53,9 @@ aboutThemeToggle?.addEventListener("click", () => {
 });
 
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") {
+  if (event.key === "Escape" && aboutSiteMenu?.classList.contains("is-open")) {
     toggleAboutMenu(false);
+    aboutMenuButton?.focus();
   }
 });
 

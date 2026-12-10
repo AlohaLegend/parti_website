@@ -265,11 +265,14 @@ button {
   transform: translateX(-100%);
   transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
   pointer-events: none;
+  visibility: hidden;
+  overflow-y: auto;
 }
 
 .site-menu.is-open {
   transform: translateX(0);
   pointer-events: auto;
+  visibility: visible;
 }
 
 .menu-panel {
@@ -794,18 +797,26 @@ html.is-page-preparing .project-page-shell {
 }
 
 .project-hero-dot {
-  width: 34px;
-  height: 4px;
+  width: 28px;
+  height: 28px;
   border: 0;
   padding: 0;
-  background: rgba(255, 255, 255, 0.28);
+  background: transparent;
   cursor: pointer;
-  transition: background var(--transition), transform var(--transition);
+  display: grid;
+  place-items: center;
 }
 
-.project-hero-dot.is-active {
-  background: #ffffff;
-  transform: scaleX(1.15);
+.project-hero-dot::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border: 1px solid white;
+  border-radius: 50%;
+}
+
+.project-hero-dot.is-active::before {
+  background: white;
 }
 
 .project-copy-grid {
@@ -1683,7 +1694,7 @@ html.is-page-preparing .project-page-shell {
   }
 
   .about-main {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .contact-main {
@@ -1728,6 +1739,10 @@ html.is-page-preparing .project-page-shell {
     height: min(78vh, 680px);
     min-height: 480px;
   }
+}
+
+.about-hero h1 {
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 780px) {
@@ -1869,10 +1884,6 @@ html.is-page-preparing .project-page-shell {
 
   .project-hero-overlay {
     padding: 16px;
-  }
-
-  .project-hero-dot {
-    width: 26px;
   }
 
   .project-actions {

@@ -11,6 +11,7 @@ function toggleContactMenu(forceOpen) {
 
   contactSiteMenu?.classList.toggle("is-open", shouldOpen);
   contactMenuButton?.setAttribute("aria-expanded", String(shouldOpen));
+  contactMenuButton?.setAttribute("aria-label", shouldOpen ? "Close menu" : "Open menu");
   document.body.classList.toggle("menu-open", shouldOpen);
 }
 
@@ -52,8 +53,9 @@ contactThemeToggle?.addEventListener("click", () => {
 });
 
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") {
+  if (event.key === "Escape" && contactSiteMenu?.classList.contains("is-open")) {
     toggleContactMenu(false);
+    contactMenuButton?.focus();
   }
 });
 

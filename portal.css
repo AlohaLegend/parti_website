@@ -179,9 +179,10 @@
 @keyframes formIn { from { opacity: 0; transform: translateY(12px); } }
 .form-step-head { margin-bottom: 38px; }
 .form-step-head h2 { margin: 0 0 12px; font-size: clamp(1.8rem, 3.2vw, 3.5rem); font-weight: 500; letter-spacing: -0.045em; text-transform: uppercase; }
+.form-step-head h2[tabindex="-1"] { scroll-margin-top: 20px; }
 .form-step-head p { max-width: 760px; margin: 0; color: var(--muted); line-height: 1.58; }
 .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px 18px; }
-.form-field { display: grid; gap: 8px; }
+.form-field { display: grid; gap: 8px; min-width: 0; }
 .form-field-wide { grid-column: 1 / -1; }
 .form-field > span,
 .form-legend { font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; }
@@ -323,7 +324,8 @@
 .detail-item { min-height: 108px; background: var(--bg); padding: 15px; }
 .detail-item-wide { grid-column: 1 / -1; }
 .detail-item span { display: block; margin-bottom: 12px; color: var(--muted); font-size: 0.65rem; letter-spacing: 0.1em; text-transform: uppercase; }
-.detail-item p { margin: 0; white-space: pre-wrap; line-height: 1.55; }
+.detail-item p { margin: 0; white-space: pre-wrap; line-height: 1.55; overflow-wrap: anywhere; }
+.role-briefing-item p, .form-step-head h2, .inquiry-intro h1 { overflow-wrap: anywhere; }
 .detail-controls { display: grid; gap: 14px; margin-top: 24px; border-top: 1px solid var(--line); padding-top: 22px; }
 .detail-controls textarea { width: 100%; min-height: 120px; border: 1px solid var(--line); background: transparent; padding: 12px; color: var(--fg); font: inherit; }
 .detail-controls input,
@@ -381,6 +383,7 @@
 }
 
 @media (max-width: 680px) {
+  .demo-mode-banner { flex-direction: column; gap: 4px; }
   .portal-shell { padding: 18px 16px 28px; }
   .portal-header { grid-template-columns: 72px 1fr 72px; margin-bottom: 48px; }
   .portal-header-note { font-size: 0.55rem; }

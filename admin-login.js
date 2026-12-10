@@ -31,6 +31,7 @@ function toggleMenu(forceOpen) {
 
   loginSiteMenu?.classList.toggle("is-open", shouldOpen);
   loginMenuButton?.setAttribute("aria-expanded", String(shouldOpen));
+  loginMenuButton?.setAttribute("aria-label", shouldOpen ? "Close menu" : "Open menu");
   document.body.classList.toggle("menu-open", shouldOpen);
 }
 
@@ -264,8 +265,9 @@ adminLoginButton?.addEventListener("click", startGoogleLogin);
 adminEmailForm?.addEventListener("submit", startEmailLogin);
 
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") {
+  if (event.key === "Escape" && loginSiteMenu?.classList.contains("is-open")) {
     toggleMenu(false);
+    loginMenuButton?.focus();
   }
 });
 

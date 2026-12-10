@@ -81,6 +81,7 @@ function toggleAdminMenu(forceOpen) {
 
   adminSiteMenu?.classList.toggle("is-open", shouldOpen);
   adminMenuButton?.setAttribute("aria-expanded", String(shouldOpen));
+  adminMenuButton?.setAttribute("aria-label", shouldOpen ? "Close menu" : "Open menu");
   document.body.classList.toggle("menu-open", shouldOpen);
 }
 
@@ -1110,8 +1111,9 @@ adminLogoutButton?.addEventListener("click", async () => {
 });
 
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") {
+  if (event.key === "Escape" && adminSiteMenu?.classList.contains("is-open")) {
     toggleAdminMenu(false);
+    adminMenuButton?.focus();
   }
 });
 

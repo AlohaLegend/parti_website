@@ -79,10 +79,10 @@
   function validateStep(index) {
     const step = steps[index];
     let valid = true;
-    step.querySelectorAll("input[required], select[required], textarea[required]").forEach((field) => {
+    step.querySelectorAll("input[required], select[required], textarea[required], input[type='url']").forEach((field) => {
       if (field.type === "checkbox") return;
       let message = "";
-      if (!field.value.trim()) message = "This field is required.";
+      if (field.required && !field.value.trim()) message = "This field is required.";
       else if (field.minLength > 0 && field.value.trim().length < field.minLength) message = `Enter at least ${field.minLength} characters.`;
       else if (!field.validity.valid) {
         if (field.type === "email") message = "Enter a valid email address.";
@@ -107,7 +107,7 @@
       const notes = form.elements.namedItem("rate_notes");
       if (data.rate_types.includes("hourly") && !data.rates.hourly_rate) { fieldError(hourly, "Enter your hourly rate."); valid = false; }
       if (data.rate_types.includes("day") && !data.rates.day_rate) { fieldError(day, "Enter your day rate."); valid = false; }
-      if (data.rate_types.every((type) => ["weekly", "project"].includes(type)) && !data.rates.notes) { fieldError(notes, "Describe your weekly or project pricing."); valid = false; }
+      if (data.rate_types.some((type) => ["weekly", "project"].includes(type)) && !data.rates.notes) { fieldError(notes, "Describe your weekly or project pricing."); valid = false; }
     }
 
     if (index === 0) {
@@ -124,7 +124,7 @@
       if (!data.reference_contact.name && data.reference_contact.contact) { fieldError(referenceName, "Add the reference's name."); valid = false; }
     }
 
-    if (!valid) step.querySelector('[aria-invalid="true"]')?.focus();
+    if (!valid) window.PARTI_FORM.focusError(step);
     return valid;
   }
 
@@ -195,15 +195,13 @@
   function attribution() { const params = new URLSearchParams(location.search); return { source: params.get("utm_source"), campaign: params.get("utm_campaign"), referrer: document.referrer || null, landing_url: location.href, relationship_interest: "contractor" }; }
   function createReferenceCode() { const now = new Date(); const date = `${String(now.getUTCFullYear()).slice(-2)}${String(now.getUTCMonth() + 1).padStart(2, "0")}${String(now.getUTCDate()).padStart(2, "0")}`; const bytes = new Uint8Array(3); crypto.getRandomValues(bytes); return `CREW-${date}-${[...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("").toUpperCase()}`; }
 
-  function updateProgress() {
-    steps.forEach((step, index) => step.classList.toggle("is-active", index === currentStep));
-    progressItems.forEach((item, index) => { item.classList.toggle("is-active", index === currentStep); item.classList.toggle("is-complete", index < currentStep); });
+  function updateProgress(moveFocus = true) {
     if (currentStep === steps.length - 1) renderReview();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.PARTI_FORM.showStep(steps, progressItems, currentStep, moveFocus);
   }
 
   async function submitProfile(event) {
-    event.preventDefault(); if (submitting || !validateStep(currentStep)) return;
+    event.preventDefault(); if (currentStep !== steps.length - 1 || submitting || !validateStep(currentStep)) return;
     const consents = [form.elements.namedItem("accuracy_consent"), form.elements.namedItem("notice_consent")];
     const consentError = form.querySelector("[data-consent-error]");
     if (consents.some((field) => !field.checked)) { consentError.textContent = "Confirm both acknowledgements before sending."; consents.find((field) => !field.checked)?.focus(); return; }
@@ -216,7 +214,7 @@
     submitting = true; const button = form.querySelector('button[type="submit"]'); button.disabled = true; button.textContent = "Sending…"; setStatus("Sending your profile securely to PARTI…");
     const data = dataFromForm(); const evaluated = evaluateProfile(data); const referenceCode = createReferenceCode();
     const payload = { ...data, reference_code: referenceCode, completeness_score: evaluated.score, review_flags: evaluated.flags, attribution: attribution() };
-    const { error } = await client.from("contractor_profiles").insert(payload);
+    const { error } = await window.PARTI_FORM.insert(client, "contractor_profiles", payload);
     if (error) { submitting = false; button.disabled = false; button.textContent = "Send profile to PARTI"; setStatus("We could not send the profile yet. Your draft is still saved on this device. Please try again.", "error"); return; }
     localStorage.removeItem(draftKey); localStorage.setItem(submittedKey, String(Date.now())); sessionStorage.setItem("parti-contractor-reference", referenceCode);
     setStatus("Received. Opening your confirmation…", "success"); location.assign("contractor-received.html");
@@ -234,6 +232,6 @@
   form.addEventListener("submit", submitProfile);
   form.querySelectorAll("[data-next]").forEach((button) => button.addEventListener("click", () => { if (!validateStep(currentStep)) return; currentStep = Math.min(currentStep + 1, steps.length - 1); updateProgress(); saveDraft(); }));
   form.querySelectorAll("[data-back]").forEach((button) => button.addEventListener("click", () => { currentStep = Math.max(currentStep - 1, 0); updateProgress(); }));
-  const available = form.elements.namedItem("available_from"); if (available) available.min = new Date().toISOString().slice(0, 10);
-  restoreDraft(); updateProgress();
+  const available = form.elements.namedItem("available_from"); if (available) available.min = window.PARTI_FORM.localDate();
+  restoreDraft(); updateProgress(false);
 })();

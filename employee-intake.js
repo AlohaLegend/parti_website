@@ -70,7 +70,7 @@
     return url.href;
   }
 
-  function showEmployeeIntake() {
+  function showEmployeeIntake(moveFocus = true) {
     pathSelector.hidden = true;
     form.hidden = false;
     progress.hidden = false;
@@ -80,8 +80,7 @@
     notice.innerHTML = "<strong>Important</strong><p>This is not an offer, employment agreement, benefit guarantee, or waiver. Do not enter a Social Security number, bank information, medical information, identity document, or criminal history here.</p>";
     params.set("relationship", "employee");
     history.replaceState(null, "", `${location.pathname}?${params.toString()}`);
-    updateProgress();
-    form.querySelector("input:not([type='hidden']), select, textarea")?.focus();
+    updateProgress(moveFocus);
   }
 
   function showPathSelector() {
@@ -155,10 +154,10 @@
   function validateStep(index) {
     const step = steps[index];
     let valid = true;
-    step.querySelectorAll("input[required], select[required], textarea[required]").forEach((field) => {
+    step.querySelectorAll("input[required], select[required], textarea[required], input[type='url']").forEach((field) => {
       if (field.type === "checkbox") return;
       let message = "";
-      if (!field.value.trim()) message = "This field is required.";
+      if (field.required && !field.value.trim()) message = "This field is required.";
       else if (field.minLength > 0 && field.value.trim().length < field.minLength) message = `Enter at least ${field.minLength} characters.`;
       else if (!field.validity.valid) message = field.type === "email" ? "Enter a valid email address." : field.type === "url" ? "Enter a complete URL, including https://" : "Check this value.";
       fieldError(field, message); if (message) valid = false;
@@ -183,7 +182,7 @@
       const summary = form.elements.namedItem("agreement_summary");
       if (["yes", "unsure"].includes(agreement.value) && !summary.value.trim()) { fieldError(summary, "Add a high-level description so PARTI knows what to review."); valid = false; }
     }
-    if (!valid) step.querySelector('[aria-invalid="true"]')?.focus();
+    if (!valid) window.PARTI_FORM.focusError(step);
     return valid;
   }
 
@@ -229,17 +228,15 @@
     review.innerHTML = entries.map(([label, value, wide]) => `<div class="detail-item ${wide ? "detail-item-wide" : ""}"><span>${escapeHtml(label)}</span><p>${escapeHtml(value)}</p></div>`).join("");
   }
 
-  function updateProgress() {
-    steps.forEach((step, index) => step.classList.toggle("is-active", index === currentStep));
-    progressItems.forEach((item, index) => { item.classList.toggle("is-active", index === currentStep); item.classList.toggle("is-complete", index < currentStep); });
+  function updateProgress(moveFocus = true) {
     if (currentStep === steps.length - 1) renderReview();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.PARTI_FORM.showStep(steps, progressItems, currentStep, moveFocus);
   }
   function attribution() { return { source: params.get("utm_source"), campaign: params.get("utm_campaign"), referrer: document.referrer || null, landing_url: location.href, relationship_interest: "employee" }; }
   function createReferenceCode() { const now = new Date(); const date = `${String(now.getUTCFullYear()).slice(-2)}${String(now.getUTCMonth() + 1).padStart(2, "0")}${String(now.getUTCDate()).padStart(2, "0")}`; const bytes = new Uint8Array(3); crypto.getRandomValues(bytes); return `CAREER-${date}-${[...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("").toUpperCase()}`; }
 
   async function submitIntake(event) {
-    event.preventDefault(); if (submitting || !validateStep(currentStep)) return;
+    event.preventDefault(); if (currentStep !== steps.length - 1 || submitting || !validateStep(currentStep)) return;
     const consents = [form.elements.namedItem("accuracy_consent"), form.elements.namedItem("notice_consent")];
     const consentError = form.querySelector("[data-consent-error]");
     if (consents.some((field) => !field.checked)) { consentError.textContent = "Confirm both acknowledgements before sending."; consents.find((field) => !field.checked)?.focus(); return; }
@@ -252,7 +249,7 @@
     const button = form.querySelector('button[type="submit"]'); button.disabled = true; button.textContent = "Sending..."; setStatus("Sending your intake securely to PARTI...");
     const referenceCode = createReferenceCode();
     const payload = { ...dataFromForm(), reference_code: referenceCode, attribution: attribution() };
-    const { error } = await client.from("employee_intakes").insert(payload);
+    const { error } = await window.PARTI_FORM.insert(client, "employee_intakes", payload);
     if (error) { submitting = false; button.disabled = false; button.textContent = "Send intake to PARTI"; setStatus("We could not send the intake yet. Your draft is still saved on this device. Please try again.", "error"); return; }
     localStorage.removeItem(draftKey); localStorage.setItem(submittedKey, String(Date.now())); sessionStorage.setItem("parti-employee-reference", referenceCode); sessionStorage.removeItem("parti-intake-track");
     setStatus("Received. Opening your confirmation...", "success"); location.assign("employee-received.html");
@@ -284,10 +281,10 @@
     showEmployeeIntake();
   });
   document.querySelectorAll('input[name="intake_path"]').forEach((field) => field.addEventListener("change", () => { pathError.textContent = ""; }));
-  const today = new Date().toISOString().slice(0, 10); form.elements.namedItem("start_date").min = today; form.elements.namedItem("decision_deadline").min = today;
+  const today = window.PARTI_FORM.localDate(); form.elements.namedItem("start_date").min = today; form.elements.namedItem("decision_deadline").min = today;
   renderRoleBriefing(); restoreDraft();
   if (params.get("relationship") === "contractor") location.replace(contractorUrl());
   else if (params.get("relationship") === "event_crew") location.replace(eventCrewUrl());
-  else if (params.get("relationship") === "employee" || hasRoleBrief) showEmployeeIntake();
+  else if (params.get("relationship") === "employee" || hasRoleBrief) showEmployeeIntake(false);
   else showPathSelector();
 })();

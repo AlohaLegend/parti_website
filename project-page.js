@@ -22,10 +22,7 @@ const THEME_STORAGE_KEY = "parti-theme";
 const currentProjectId =
   new URLSearchParams(window.location.search).get("slug") ||
   document.body.dataset.project;
-const fallbackProjectId = "marshalls-cbs";
 let projectLibrary = window.PARTI_PROJECTS || {};
-const HERO_SLIDESHOW_DELAY = 3600;
-let heroSlideTimer = null;
 let heroSlides = [];
 let heroDots = [];
 let currentHeroSlideIndex = 0;
@@ -56,6 +53,7 @@ function toggleProjectMenu(forceOpen) {
 
   projectSiteMenu?.classList.toggle("is-open", shouldOpen);
   projectMenuButton?.setAttribute("aria-expanded", String(shouldOpen));
+  projectMenuButton?.setAttribute("aria-label", shouldOpen ? "Close menu" : "Open menu");
   document.body.classList.toggle("menu-open", shouldOpen);
 }
 
@@ -176,13 +174,6 @@ function getCompanyLinkLabel(url, index) {
   }
 }
 
-function stopHeroSlideshow() {
-  if (heroSlideTimer) {
-    window.clearInterval(heroSlideTimer);
-    heroSlideTimer = null;
-  }
-}
-
 function setActiveHeroSlide(index) {
   if (!heroSlides.length) {
     return;
@@ -192,6 +183,7 @@ function setActiveHeroSlide(index) {
 
   heroSlides.forEach((slide, slideIndex) => {
     slide.classList.toggle("is-active", slideIndex === currentHeroSlideIndex);
+    slide.setAttribute("aria-hidden", String(slideIndex !== currentHeroSlideIndex));
   });
 
   heroDots.forEach((dot, dotIndex) => {
@@ -201,25 +193,10 @@ function setActiveHeroSlide(index) {
   });
 }
 
-function startHeroSlideshow() {
-  stopHeroSlideshow();
-
-  if (heroSlides.length < 2) {
-    return;
-  }
-
-  heroSlideTimer = window.setInterval(() => {
-    const nextIndex = (currentHeroSlideIndex + 1) % heroSlides.length;
-    setActiveHeroSlide(nextIndex);
-  }, HERO_SLIDESHOW_DELAY);
-}
-
 function renderHeroSlideshow(project) {
   if (!projectHeroSlides || !projectHeroDots) {
     return;
   }
-
-  stopHeroSlideshow();
 
   const slides = project.gallery?.length
     ? project.gallery
@@ -237,7 +214,7 @@ function renderHeroSlideshow(project) {
     })
     .join("");
 
-  projectHeroDots.innerHTML = slides
+  projectHeroDots.innerHTML = (slides.length > 1 ? slides : [])
     .map((item, index) => {
       const activeClass = index === 0 ? " is-active" : "";
       const pressed = index === 0 ? "true" : "false";
@@ -262,12 +239,10 @@ function renderHeroSlideshow(project) {
     dot.addEventListener("click", () => {
       const nextIndex = Number(dot.dataset.slideIndex || "0");
       setActiveHeroSlide(nextIndex);
-      startHeroSlideshow();
     });
   });
 
   setActiveHeroSlide(0);
-  startHeroSlideshow();
 }
 
 function renderProject(project) {
@@ -378,12 +353,11 @@ projectThemeToggle?.addEventListener("click", () => {
 });
 
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") {
+  if (event.key === "Escape" && projectSiteMenu?.classList.contains("is-open")) {
     toggleProjectMenu(false);
+    projectMenuButton?.focus();
   }
 });
-
-window.addEventListener("beforeunload", stopHeroSlideshow);
 
 async function initializeProjectPage() {
   if (window.PARTI_PROJECT_STORE?.ready?.then) {
@@ -391,8 +365,14 @@ async function initializeProjectPage() {
   }
 
   projectLibrary = window.PARTI_PROJECT_STORE?.getMergedProjects?.() || window.PARTI_PROJECTS || {};
-  const currentProject = projectLibrary[currentProjectId] || projectLibrary[fallbackProjectId];
-  renderProject(currentProject);
+  const currentProject = Object.hasOwn(projectLibrary, currentProjectId) && projectLibrary[currentProjectId];
+  if (currentProject) {
+    renderProject(currentProject);
+  } else {
+    document.title = "Project not found | PARTI";
+    const main = document.querySelector(".project-main");
+    if (main) main.innerHTML = '<article class="project-block"><h1>Project not found</h1><p class="detail-copy">This project may have moved. Explore the current portfolio to find more of our work.</p><div class="project-actions"><a class="project-link" href="index.html#works">Browse our work</a></div></article>';
+  }
   setProjectTheme(getPreferredTheme(getCurrentTheme()));
 }
 
