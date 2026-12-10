@@ -12,7 +12,7 @@ let projectContent = window.PARTI_PROJECTS || {};
 let defaultProjectId = "marshalls-cbs";
 const rowEntries = new Map();
 const HOVER_INTENT_DELAY = 90;
-const CARD_SCROLL_DURATION = 680;
+const CARD_SCROLL_RESPONSE = 0.09;
 const COLLAGE_BLUEPRINTS = [
   { shape: "landscape" },
   { shape: "square" },
@@ -27,6 +27,10 @@ const DESKTOP_PORTFOLIO_QUERY = "(min-width: 781px)";
 let hoverIntentTimer = null;
 let hoveredProjectId = null;
 let cardScrollAnimationFrame = null;
+let cardScrollTarget = 0;
+let cardScrollPosition = 0;
+let cardScrollVelocity = 0;
+let cardScrollTime = 0;
 let cards = [];
 let rows = [];
 let activeProjectId = null;
@@ -351,14 +355,28 @@ function clearCardScrollAnimation() {
   }
 }
 
-function easeInOutCubic(progress) {
-  return progress < 0.5
-    ? 4 * progress * progress * progress
-    : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+function animateCardScroll(timestamp) {
+  const elapsed = Math.min((timestamp - cardScrollTime) / 1000, 0.05);
+  cardScrollTime = timestamp;
+  const response = CARD_SCROLL_RESPONSE;
+  const distance = cardScrollPosition - cardScrollTarget;
+  const momentum = cardScrollVelocity + distance / response;
+  const decay = Math.exp(-elapsed / response);
+
+  cardScrollPosition = cardScrollTarget + (distance + momentum * elapsed) * decay;
+  cardScrollVelocity = (cardScrollVelocity - momentum * elapsed / response) * decay;
+
+  if (Math.abs(cardScrollPosition - cardScrollTarget) < 0.5 && Math.abs(cardScrollVelocity) < 5) {
+    imageField.scrollTop = cardScrollTarget;
+    cardScrollAnimationFrame = null;
+    return;
+  }
+
+  imageField.scrollTop = cardScrollPosition;
+  cardScrollAnimationFrame = requestAnimationFrame(animateCardScroll);
 }
 
 function scrollCardIntoView(card) {
-  clearCardScrollAnimation();
   if (!card || !imageField || !isDesktopPortfolioLayout()) return;
 
   const fieldRect = imageField.getBoundingClientRect();
@@ -366,21 +384,20 @@ function scrollCardIntoView(card) {
   const startTop = imageField.scrollTop;
   const distanceToCenter = cardRect.top + cardRect.height / 2 - fieldRect.top - imageField.clientHeight / 2;
   const maxTop = imageField.scrollHeight - imageField.clientHeight;
-  const targetTop = Math.min(Math.max(0, startTop + distanceToCenter), maxTop);
+  cardScrollTarget = Math.min(Math.max(0, startTop + distanceToCenter), maxTop);
 
-  if (Math.abs(targetTop - startTop) < 1) return;
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    imageField.scrollTop = targetTop;
+    clearCardScrollAnimation();
+    imageField.scrollTop = cardScrollTarget;
     return;
   }
 
-  const startTime = performance.now();
-  function animate(timestamp) {
-    const progress = Math.min((timestamp - startTime) / CARD_SCROLL_DURATION, 1);
-    imageField.scrollTop = startTop + (targetTop - startTop) * easeInOutCubic(progress);
-    cardScrollAnimationFrame = progress < 1 ? requestAnimationFrame(animate) : null;
-  }
-  cardScrollAnimationFrame = requestAnimationFrame(animate);
+  // Retarget the running animation without resetting its speed.
+  if (cardScrollAnimationFrame || Math.abs(cardScrollTarget - startTop) < 1) return;
+  cardScrollPosition = startTop;
+  cardScrollVelocity = 0;
+  cardScrollTime = performance.now();
+  cardScrollAnimationFrame = requestAnimationFrame(animateCardScroll);
 }
 
 function findCardForProject(projectId) {
