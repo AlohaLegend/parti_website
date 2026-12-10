@@ -11,8 +11,7 @@ const THEME_STORAGE_KEY = "parti-theme";
 let projectContent = window.PARTI_PROJECTS || {};
 let defaultProjectId = "marshalls-cbs";
 const rowEntries = new Map();
-const HOVER_INTENT_DELAY = 210;
-const CARD_SCROLL_DELAY = 180;
+const HOVER_INTENT_DELAY = 90;
 const CARD_SCROLL_DURATION = 680;
 const COLLAGE_BLUEPRINTS = [
   { shape: "landscape" },
@@ -24,18 +23,14 @@ const COLLAGE_BLUEPRINTS = [
   { shape: "landscape" },
   { shape: "square" }
 ];
-const MAX_COLLAGE_CARDS = 36;
 const DESKTOP_PORTFOLIO_QUERY = "(min-width: 781px)";
 let hoverIntentTimer = null;
-let cardScrollTimer = null;
+let hoveredProjectId = null;
 let cardScrollAnimationFrame = null;
 let cards = [];
 let rows = [];
 let activeProjectId = null;
 let revealObserver = null;
-let rowScrollObserver = null;
-let cardVisibilityObserver = null;
-let isSyncingCardScroll = false;
 let worksScrollActivationFrame = null;
 let lastWorksPointer = null;
 let manifestGlobalListenersBound = false;
@@ -141,9 +136,9 @@ function bindPortfolioMediaListener() {
 
   desktopPortfolioMedia = desktopPortfolioMedia || window.matchMedia(DESKTOP_PORTFOLIO_QUERY);
   desktopPortfolioMedia.addEventListener?.("change", () => {
-    clearCardScrollIntent();
-    initializeRowScrollObserver();
-    initializeCardVisibilityObserver();
+    clearCardScrollAnimation();
+    updateCollageKeyboardAccess();
+    scrollCardIntoView(findCardForProject(activeProjectId));
   });
   desktopPortfolioMediaListenerBound = true;
 }
@@ -238,10 +233,7 @@ function renderImageField() {
     return;
   }
 
-  const orderedProjectIds = rows
-    .map((row) => row.dataset.project)
-    .filter((projectId) => projectContent[projectId]?.showInCollage !== false)
-    .slice(0, MAX_COLLAGE_CARDS);
+  const orderedProjectIds = rows.map((row) => row.dataset.project);
 
   imageField.innerHTML = "";
 
@@ -365,398 +357,102 @@ function easeInOutCubic(progress) {
     : 1 - Math.pow(-2 * progress + 2, 3) / 2;
 }
 
-function scrollCardIntoView(card, options = {}) {
-  if (!card || !imageField) {
-    return;
-  }
-
-  if (!isDesktopPortfolioLayout()) {
-    card.scrollIntoView({
-      inline: "center",
-      block: "nearest",
-      behavior: "smooth",
-    });
-    return;
-  }
+function scrollCardIntoView(card) {
+  clearCardScrollAnimation();
+  if (!card || !imageField || !isDesktopPortfolioLayout()) return;
 
   const fieldRect = imageField.getBoundingClientRect();
   const cardRect = card.getBoundingClientRect();
-  const currentTop = imageField.scrollTop;
-  const visibleHeight = imageField.clientHeight;
-  const revealPadding = options.revealPadding ?? 72;
-  const cardOffsetTop = cardRect.top - fieldRect.top + currentTop;
-  const maxScrollTop = Math.max(0, imageField.scrollHeight - visibleHeight);
-  let targetTop = currentTop;
+  const startTop = imageField.scrollTop;
+  const distanceToCenter = cardRect.top + cardRect.height / 2 - fieldRect.top - imageField.clientHeight / 2;
+  const maxTop = imageField.scrollHeight - imageField.clientHeight;
+  const targetTop = Math.min(Math.max(0, startTop + distanceToCenter), maxTop);
 
-  if (options.align === "center") {
-    targetTop = cardOffsetTop - (visibleHeight / 2) + (cardRect.height / 2);
-  } else {
-    const visibleTop = currentTop + revealPadding;
-    const visibleBottom = currentTop + visibleHeight - revealPadding;
-    const cardTop = cardOffsetTop;
-    const cardBottom = cardOffsetTop + cardRect.height;
-
-    if (cardTop < visibleTop) {
-      targetTop = cardTop - revealPadding;
-    } else if (cardBottom > visibleBottom) {
-      targetTop = cardBottom - visibleHeight + revealPadding;
-    }
-  }
-
-  targetTop = Math.min(Math.max(0, targetTop), maxScrollTop);
-
-  if (Math.abs(targetTop - currentTop) < 6) {
+  if (Math.abs(targetTop - startTop) < 1) return;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    imageField.scrollTop = targetTop;
     return;
   }
 
-  clearCardScrollAnimation();
-  isSyncingCardScroll = true;
-
-  const startTop = currentTop;
   const startTime = performance.now();
-
-  const animate = (timestamp) => {
-    const elapsed = timestamp - startTime;
-    const progress = Math.min(elapsed / CARD_SCROLL_DURATION, 1);
-    const easedProgress = easeInOutCubic(progress);
-    const nextTop = startTop + (targetTop - startTop) * easedProgress;
-
-    imageField.scrollTop = nextTop;
-
-    if (progress < 1) {
-      cardScrollAnimationFrame = window.requestAnimationFrame(animate);
-    } else {
-      cardScrollAnimationFrame = null;
-      window.setTimeout(() => {
-        isSyncingCardScroll = false;
-      }, 120);
-    }
-  };
-
-  cardScrollAnimationFrame = window.requestAnimationFrame(animate);
-}
-
-function clearCardScrollIntent() {
-  if (cardScrollTimer) {
-    window.clearTimeout(cardScrollTimer);
-    cardScrollTimer = null;
+  function animate(timestamp) {
+    const progress = Math.min((timestamp - startTime) / CARD_SCROLL_DURATION, 1);
+    imageField.scrollTop = startTop + (targetTop - startTop) * easeInOutCubic(progress);
+    cardScrollAnimationFrame = progress < 1 ? requestAnimationFrame(animate) : null;
   }
-
-  clearCardScrollAnimation();
-  isSyncingCardScroll = false;
+  cardScrollAnimationFrame = requestAnimationFrame(animate);
 }
 
 function findCardForProject(projectId) {
-  return cards.find((card) => card.dataset.project === projectId) || null;
+  return cards.find((card) => card.dataset.project === projectId);
 }
 
-function scheduleCardScroll(card, options = {}) {
-  clearCardScrollIntent();
-
-  if (!card) {
-    return;
-  }
-
-  if (!isDesktopPortfolioLayout()) {
-    scrollCardIntoView(card, options);
-    return;
-  }
-
-  cardScrollTimer = window.setTimeout(() => {
-    scrollCardIntoView(card, options);
-    cardScrollTimer = null;
-  }, CARD_SCROLL_DELAY);
-}
-
-function scrollWorkEntryIntoView(entry) {
-  if (!entry) {
-    return;
-  }
-
-  if (!isDesktopPortfolioLayout()) {
-    return;
-  }
-
-  const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
-  const entryRect = entry.getBoundingClientRect();
-  const topThreshold = 120;
-  const bottomThreshold = viewportHeight - 120;
-  const isVisible = entryRect.top >= topThreshold && entryRect.bottom <= bottomThreshold;
-
-  if (isVisible) {
-    return;
-  }
-
-  entry.scrollIntoView({
-    block: "center",
-    behavior: "smooth",
-  });
-}
-
-function activateProject(projectId, source = "right", options = {}) {
-  const activeId = projectContent[projectId] ? projectId : defaultProjectId;
-  const hasChanged = activeId !== activeProjectId;
-  const shouldCenterCard = options.centerCard === true;
-
-  if (hasChanged) {
-    activeProjectId = activeId;
-
-    rows.forEach((row) => {
-      row.classList.toggle("is-active", row.dataset.project === activeId);
-    });
-
-    rowEntries.forEach((entry, entryProjectId) => {
-      entry.classList.toggle("is-open", entryProjectId === activeId);
-    });
-
-    cards.forEach((card) => {
-      card.classList.toggle("is-active", card.dataset.project === activeId);
-    });
-  }
-
-  if (!isDesktopPortfolioLayout()) {
-    clearCardScrollIntent();
-    return;
-  }
-
-  if (source === "right" && shouldCenterCard) {
-    scheduleCardScroll(findCardForProject(activeId), { align: "center" });
-  } else if (source === "right") {
-    scheduleCardScroll(findCardForProject(activeId), { align: "nearest" });
-  } else {
-    clearCardScrollIntent();
-    scrollWorkEntryIntoView(rowEntries.get(activeId));
-  }
+function activateProject(projectId) {
+  if (projectId === activeProjectId) return;
+  activeProjectId = projectId;
+  rows.forEach((row) => row.classList.toggle("is-active", row.dataset.project === projectId));
+  rowEntries.forEach((entry, id) => entry.classList.toggle("is-open", id === projectId));
+  cards.forEach((card) => card.classList.toggle("is-active", card.dataset.project === projectId));
+  scrollCardIntoView(findCardForProject(projectId));
 }
 
 function clearHoverIntent() {
-  if (hoverIntentTimer) {
-    window.clearTimeout(hoverIntentTimer);
-    hoverIntentTimer = null;
-  }
+  clearTimeout(hoverIntentTimer);
+  hoverIntentTimer = null;
 }
 
-function scheduleProjectActivation(projectId, source = "right") {
-  clearHoverIntent();
-
-  if (source === "right") {
-    activateProject(projectId, source);
+function queueHoveredProject(element) {
+  const row = element?.closest(".work-row");
+  if (!row || row.dataset.project === activeProjectId) {
+    clearHoverIntent();
     return;
   }
-
-  hoverIntentTimer = window.setTimeout(() => {
-    activateProject(projectId, source);
+  if (hoverIntentTimer && hoveredProjectId === row.dataset.project) return;
+  clearHoverIntent();
+  hoveredProjectId = row.dataset.project;
+  hoverIntentTimer = setTimeout(() => {
     hoverIntentTimer = null;
+    activateProject(hoveredProjectId);
   }, HOVER_INTENT_DELAY);
 }
 
-function activateProjectFromManifestElement(element) {
-  const entry = element?.closest?.(".work-entry");
-  const row = element?.closest?.(".work-row") || entry?.querySelector?.(".work-row");
-
-  if (row?.dataset.project) {
-    activateProject(row.dataset.project, "right");
-  }
-}
-
-function reconcileManifestHoverFromPoint(x, y) {
-  if (!isDesktopPortfolioLayout()) {
-    return;
-  }
-
-  activateProjectFromManifestElement(document.elementFromPoint(x, y));
-}
-
-function isPointerInsideWorksPanel() {
-  if (!lastWorksPointer || !worksPanel) {
-    return false;
-  }
-
-  const rect = worksPanel.getBoundingClientRect();
-  return (
-    lastWorksPointer.x >= rect.left &&
-    lastWorksPointer.x <= rect.right &&
-    lastWorksPointer.y >= rect.top &&
-    lastWorksPointer.y <= rect.bottom
-  );
-}
-
-function scheduleManifestScrollReconcile() {
-  if (worksScrollActivationFrame) {
-    window.cancelAnimationFrame(worksScrollActivationFrame);
-  }
-
-  worksScrollActivationFrame = window.requestAnimationFrame(() => {
-    worksScrollActivationFrame = null;
-    const panelRect = worksPanel?.getBoundingClientRect();
-
-    if (!panelRect) {
-      return;
-    }
-
-    const x = lastWorksPointer?.x ?? panelRect.left + panelRect.width / 2;
-    const y = lastWorksPointer?.y ?? Math.min(Math.max(panelRect.top + panelRect.height / 2, panelRect.top + 12), panelRect.bottom - 12);
-
-    reconcileManifestHoverFromPoint(x, y);
+function updateCollageKeyboardAccess() {
+  cards.forEach((card) => {
+    if (isDesktopPortfolioLayout()) card.tabIndex = -1;
+    else card.removeAttribute("tabindex");
   });
 }
 
 function bindPortfolioInteractions() {
   rows.forEach((row) => {
-    const entry = rowEntries.get(row.dataset.project);
-
-    entry?.addEventListener("pointerenter", () => {
-      if (!isDesktopPortfolioLayout()) {
-        return;
-      }
-
-      activateProject(row.dataset.project, "right");
-    });
-
     row.addEventListener("focus", () => {
       clearHoverIntent();
-      activateProject(row.dataset.project, "right", { centerCard: true });
-    });
-    row.addEventListener("pointerenter", () => {
-      if (!isDesktopPortfolioLayout()) {
-        return;
-      }
-
-      scheduleProjectActivation(row.dataset.project, "right");
-    });
-    row.addEventListener("click", (event) => {
-      clearHoverIntent();
-      activateProject(row.dataset.project, "right");
-
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-        return;
-      }
-
-      event.preventDefault();
-      document.body.classList.add("is-page-transitioning");
-      window.setTimeout(() => {
-        window.location.href = row.href;
-      }, 120);
+      activateProject(row.dataset.project);
     });
   });
 
-  if (!manifestGlobalListenersBound) {
-    worksPanel?.addEventListener("pointermove", (event) => {
-      if (!isDesktopPortfolioLayout()) {
-        return;
+  if (manifestGlobalListenersBound) return;
+  worksPanel?.addEventListener("pointermove", (event) => {
+    if (!isDesktopPortfolioLayout() || event.pointerType === "touch") return;
+    lastWorksPointer = { x: event.clientX, y: event.clientY };
+    queueHoveredProject(event.target);
+  }, { passive: true });
+
+  worksPanel?.addEventListener("pointerleave", () => {
+    lastWorksPointer = null;
+    clearHoverIntent();
+  });
+
+  worksList?.addEventListener("scroll", () => {
+    if (!isDesktopPortfolioLayout() || !lastWorksPointer || worksScrollActivationFrame) return;
+    worksScrollActivationFrame = requestAnimationFrame(() => {
+      worksScrollActivationFrame = null;
+      if (lastWorksPointer) {
+        queueHoveredProject(document.elementFromPoint(lastWorksPointer.x, lastWorksPointer.y));
       }
-
-      lastWorksPointer = { x: event.clientX, y: event.clientY };
-
-      if (event.target.closest(".work-entry, .work-row")) {
-        activateProjectFromManifestElement(event.target);
-      }
-    }, { passive: true });
-
-    window.addEventListener("scroll", scheduleManifestScrollReconcile, { passive: true });
-    manifestGlobalListenersBound = true;
-  }
-
-  cards.forEach((card) => {
-    card.addEventListener("focus", () => {
-      clearHoverIntent();
-      activateProject(card.dataset.project, "left");
     });
-    card.addEventListener("pointerenter", () => {
-      if (!isDesktopPortfolioLayout()) {
-        return;
-      }
-
-      scheduleProjectActivation(card.dataset.project, "left");
-    });
-  });
-}
-
-function initializeRowScrollObserver() {
-  rowScrollObserver?.disconnect();
-
-  if (!rows.length || !isDesktopPortfolioLayout()) {
-    return;
-  }
-
-  rowScrollObserver = new IntersectionObserver(
-    (entries) => {
-      if (window.scrollY < 24) {
-        return;
-      }
-
-      if (isPointerInsideWorksPanel()) {
-        return;
-      }
-
-      const centeredEntry = entries
-        .filter((entry) => entry.isIntersecting)
-        .sort((a, b) => {
-          const viewportCenter = window.innerHeight / 2;
-          const aCenter = a.boundingClientRect.top + a.boundingClientRect.height / 2;
-          const bCenter = b.boundingClientRect.top + b.boundingClientRect.height / 2;
-
-          return Math.abs(aCenter - viewportCenter) - Math.abs(bCenter - viewportCenter);
-        })[0];
-
-      const projectId = centeredEntry?.target?.dataset.project;
-
-      if (projectId && projectId !== activeProjectId) {
-        activateProject(projectId, "right");
-      }
-    },
-    {
-      root: null,
-      rootMargin: "-42% 0px -42% 0px",
-      threshold: 0,
-    }
-  );
-
-  rows.forEach((row) => {
-    rowScrollObserver.observe(row);
-  });
-}
-
-function initializeCardVisibilityObserver() {
-  cardVisibilityObserver?.disconnect();
-
-  if (!imageField || !cards.length || !isDesktopPortfolioLayout()) {
-    return;
-  }
-
-  cardVisibilityObserver = new IntersectionObserver(
-    (entries) => {
-      if (isSyncingCardScroll || imageField.scrollTop < 24) {
-        return;
-      }
-
-      const centeredEntry = entries
-        .filter((entry) => entry.isIntersecting)
-        .sort((a, b) => {
-          const fieldRect = imageField.getBoundingClientRect();
-          const fieldCenter = fieldRect.top + fieldRect.height / 2;
-          const aCenter = a.boundingClientRect.top + a.boundingClientRect.height / 2;
-          const bCenter = b.boundingClientRect.top + b.boundingClientRect.height / 2;
-
-          return Math.abs(aCenter - fieldCenter) - Math.abs(bCenter - fieldCenter);
-        })[0];
-
-      const projectId = centeredEntry?.target?.dataset.project;
-
-      if (projectId && projectId !== activeProjectId) {
-        activateProject(projectId, "left");
-      }
-    },
-    {
-      root: imageField,
-      rootMargin: "-42% 0px -42% 0px",
-      threshold: 0,
-    }
-  );
-
-  cards.forEach((card) => {
-    cardVisibilityObserver.observe(card);
-  });
+  }, { passive: true });
+  manifestGlobalListenersBound = true;
 }
 
 async function initializePortfolio() {
@@ -787,13 +483,12 @@ function renderPortfolio() {
   decorateWorkRows();
   observeRevealTargets();
   bindPortfolioInteractions();
-  initializeRowScrollObserver();
-  initializeCardVisibilityObserver();
+  updateCollageKeyboardAccess();
 
   bindPortfolioMediaListener();
 
   activeProjectId = null;
-  activateProject(defaultProjectId, "right");
+  activateProject(defaultProjectId);
 }
 
 menuButton?.addEventListener("click", () => {

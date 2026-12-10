@@ -536,6 +536,37 @@ button {
   display: grid;
 }
 
+@media (min-width: 781px) {
+  .portfolio-layout {
+    --portfolio-pane-height: max(320px, calc(100vh - 150px));
+    --portfolio-pane-height: max(320px, calc(100dvh - 150px));
+  }
+
+  .portfolio-layout .image-field {
+    position: relative;
+    height: var(--portfolio-pane-height);
+    overflow: hidden;
+  }
+
+  .portfolio-layout .works-table {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: var(--portfolio-pane-height);
+  }
+
+  .portfolio-layout .works-list {
+    display: block;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
+  }
+
+  .portfolio-layout .works-list:focus-visible {
+    outline: 2px solid var(--fg);
+    outline-offset: -2px;
+  }
+}
+
 .work-row {
   transition:
     background var(--transition),
